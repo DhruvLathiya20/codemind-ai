@@ -15,3 +15,9 @@ sentence-transformers
 # Phase 8: Local vector database
 langchain-chroma
 chromadb
+
+# Phase 11: FastAPI backend
+fastapi
+
+# Phase 13: Advanced RAG (local BM25 keyword search)
+rank-bm25

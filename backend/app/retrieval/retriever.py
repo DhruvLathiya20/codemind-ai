@@ -1,10 +1,19 @@
 from langchain_core.documents import Document
 
+from app.retrieval.hybrid_retriever import hybrid_retrieve
 from app.vectorstore.chroma_store import get_vectorstore
 
 
-def retrieve_relevant_chunks(repo_id: str, question: str, k: int = 5) -> list[Document]:
-    """Use LangChain's retriever to fetch top-k matching code chunks."""
+def retrieve_relevant_chunks(
+    repo_id: str,
+    question: str,
+    k: int = 5,
+    mode: str = "hybrid",
+) -> list[Document]:
+    """Fetch top-k code chunks using hybrid (BM25 + semantic) or semantic search."""
+    if mode == "hybrid":
+        return hybrid_retrieve(repo_id, question, k=k)
+
     store = get_vectorstore(repo_id)
     retriever = store.as_retriever(search_kwargs={"k": k})
     return retriever.invoke(question)

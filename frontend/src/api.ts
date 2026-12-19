@@ -1,4 +1,10 @@
-import type { ChatMessage, RepoFile, RepoSummary, SourceReference } from "./types";
+import type {
+  ChatMessage,
+  IndexingProgressState,
+  RepoFile,
+  RepoSummary,
+  SourceReference,
+} from "./types";
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -15,8 +21,16 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
   return response.json();
 }
 
+export function checkHealth(): Promise<{ status: string; service: string }> {
+  return request("/api/health");
+}
+
 export function fetchRepos(): Promise<{ repos: RepoSummary[] }> {
   return request("/api/repos");
+}
+
+export function fetchIndexingProgress(): Promise<IndexingProgressState> {
+  return request("/api/repos/progress");
 }
 
 export function indexRepository(url: string, overwrite = false): Promise<RepoSummary> {
@@ -54,7 +68,7 @@ export function sendChatQuestion(
 ): Promise<{ answer: string; sources: SourceReference[]; search_query: string }> {
   return request(`/api/repos/${encodeURIComponent(repoId)}/chat`, {
     method: "POST",
-    body: JSON.stringify({ question, k: 5 }),
+    body: JSON.stringify({ question, k: 8 }),
   });
 }
 

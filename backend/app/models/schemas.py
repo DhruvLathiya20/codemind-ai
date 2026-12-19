@@ -11,7 +11,7 @@ class IndexRepoRequest(BaseModel):
 
 class ChatRequest(BaseModel):
     question: str = Field(..., min_length=1, description="Question about the repo")
-    k: int = Field(default=5, ge=1, le=12, description="Number of code chunks to retrieve")
+    k: int = Field(default=8, ge=1, le=16, description="Number of code chunks to retrieve")
 
 
 class SourceReference(BaseModel):

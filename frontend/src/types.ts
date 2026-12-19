@@ -32,4 +32,15 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   sources: SourceReference[];
+  search_query?: string;
+}
+
+export interface IndexingProgressState {
+  active: boolean;
+  repo_url: string;
+  stage: string;
+  message: string;
+  current: number;
+  total: number;
+  percent: number;
 }

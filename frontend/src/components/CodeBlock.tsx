@@ -17,8 +17,8 @@ import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
 import { Check, Copy } from "lucide-react";
+import { getLanguageColor } from "../utils/languageMeta";
 
-// Register only the languages CodeMind AI supports (keeps bundle small)
 hljs.registerLanguage("python", python);
 hljs.registerLanguage("py", python);
 hljs.registerLanguage("javascript", javascript);
@@ -46,9 +46,18 @@ hljs.registerLanguage("sh", bash);
 interface CodeBlockProps {
   code: string;
   language?: string;
+  showLineNumbers?: boolean;
+  startLine?: number;
+  compact?: boolean;
 }
 
-export function CodeBlock({ code, language }: CodeBlockProps) {
+export function CodeBlock({
+  code,
+  language,
+  showLineNumbers = false,
+  startLine = 1,
+  compact = false,
+}: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
 
   const highlighted = useMemo(() => {
@@ -63,6 +72,9 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
     }
   }, [code, language]);
 
+  const lines = useMemo(() => code.split("\n"), [code]);
+  const dotColor = getLanguageColor(language || "text");
+
   async function handleCopy() {
     await navigator.clipboard.writeText(code);
     setCopied(true);
@@ -70,24 +82,54 @@ export function CodeBlock({ code, language }: CodeBlockProps) {
   }
 
   return (
-    <div className="my-2 overflow-hidden rounded-md border border-[#30363d] bg-[#0b0f14]">
-      <div className="flex items-center justify-between border-b border-[#21262d] bg-[#161b22] px-3 py-1.5 text-xs text-[#8b949e]">
-        <span className="font-mono uppercase">{language || "text"}</span>
+    <div
+      className={`overflow-hidden rounded-xl border border-white/[0.08] bg-[#111111] ${
+        compact ? "my-1.5" : "my-2.5"
+      }`}
+    >
+      <div className="flex items-center justify-between border-b border-white/[0.06] bg-[#1a1a1a] px-3 py-1.5 text-[11px] text-[#9a9a9a]">
+        <div className="flex items-center gap-2">
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: dotColor }}
+          />
+          <span className="font-mono uppercase tracking-wide">{language || "text"}</span>
+          {showLineNumbers && (
+            <span className="text-[#666]">· {lines.length} lines</span>
+          )}
+        </div>
         <button
           type="button"
           onClick={handleCopy}
-          className="flex items-center gap-1 rounded px-2 py-0.5 text-[#c9d1d9] hover:bg-[#21262d]"
+          className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[#d4d4d4] transition hover:bg-white/[0.1] hover:text-white"
         >
-          {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? (
+            <Check className="h-3 w-3 text-emerald-400" />
+          ) : (
+            <Copy className="h-3 w-3" />
+          )}
           <span>{copied ? "Copied" : "Copy"}</span>
         </button>
       </div>
-      <pre className="overflow-x-auto p-3 font-mono text-[13px] leading-relaxed">
-        <code
-          className="hljs"
-          dangerouslySetInnerHTML={{ __html: highlighted }}
-        />
-      </pre>
+
+      <div className="flex overflow-x-auto">
+        {showLineNumbers && (
+          <div
+            aria-hidden="true"
+            className="select-none border-r border-white/[0.06] bg-[#141414] px-3 py-3 text-right font-mono text-[12px] leading-[1.6] text-[#555]"
+          >
+            {lines.map((_, idx) => (
+              <div key={idx}>{Math.max(1, startLine) + idx}</div>
+            ))}
+          </div>
+        )}
+        <pre className="min-w-0 flex-1 overflow-x-auto px-3.5 py-3 font-mono text-[12.5px] leading-[1.6]">
+          <code
+            className="hljs"
+            dangerouslySetInnerHTML={{ __html: highlighted }}
+          />
+        </pre>
+      </div>
     </div>
   );
 }

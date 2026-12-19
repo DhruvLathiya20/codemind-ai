@@ -7,6 +7,7 @@ from app.models.schemas import ChatRequest, ChatResponse, IndexRepoRequest
 from app.processing.file_loader import is_binary_bytes, is_excluded_file
 from app.services.chat_history import clear_history, load_history
 from app.services.indexer import index_repository
+from app.services.progress import get_progress
 from app.services.repo_registry import delete_repo, get_repo, list_repos
 from app.vectorstore.chroma_store import delete_repository_index
 
@@ -17,6 +18,12 @@ router = APIRouter(prefix="/api")
 def health_check():
     """Simple check to confirm the backend server is running."""
     return {"status": "ok", "service": "CodeMind AI"}
+
+
+@router.get("/repos/progress")
+def get_indexing_progress():
+    """Return live progress for the active repository indexing job."""
+    return get_progress()
 
 
 @router.get("/repos")

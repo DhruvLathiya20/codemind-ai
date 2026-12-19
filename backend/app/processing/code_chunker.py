@@ -1,8 +1,10 @@
+"""Code-aware text splitting using LangChain (CampusX style)."""
+
 from langchain_core.documents import Document
 from langchain_text_splitters import Language, RecursiveCharacterTextSplitter
 
-# Map our language names to LangChain's built-in code splitters
-LANGUAGE_TO_SPLITTER = {
+# Map our language names to LangChain's built-in code separators
+LANGUAGE_MAP = {
     "python": Language.PYTHON,
     "javascript": Language.JS,
     "typescript": Language.TS,
@@ -17,13 +19,9 @@ LANGUAGE_TO_SPLITTER = {
 }
 
 
-def get_splitter(
-    language: str,
-    chunk_size: int = 1200,
-    chunk_overlap: int = 150,
-) -> RecursiveCharacterTextSplitter:
-    """Return a code-aware splitter for supported languages, or a safe fallback."""
-    lc_language = LANGUAGE_TO_SPLITTER.get(language)
+def create_splitter(language: str, chunk_size: int = 1200, chunk_overlap: int = 150):
+    """Create a language-aware splitter (falls back to normal recursive splitter)."""
+    lc_language = LANGUAGE_MAP.get(language)
 
     if lc_language is not None:
         return RecursiveCharacterTextSplitter.from_language(
@@ -32,70 +30,73 @@ def get_splitter(
             chunk_overlap=chunk_overlap,
         )
 
-    # Fallback splitter for css, sql, json, yaml, etc.
+    # For css, sql, json, yaml, etc.
     return RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
     )
 
 
-def find_line_range(full_text: str, chunk_text: str, search_from: int) -> tuple[int, int, int]:
-    """Find 1-based (start_line, end_line) for a chunk inside the original file."""
-    start_idx = full_text.find(chunk_text, search_from)
+def find_line_numbers(full_text: str, chunk_text: str, search_from: int):
+    """Find (start_line, end_line) of a chunk inside the original file."""
+    start_index = full_text.find(chunk_text, search_from)
 
-    # Retry from the start if overlap shifted the match
-    if start_idx == -1:
-        start_idx = full_text.find(chunk_text)
+    if start_index == -1:
+        start_index = full_text.find(chunk_text)
 
-    if start_idx == -1:
+    if start_index == -1:
         return -1, -1, search_from
 
-    start_line = full_text.count("\n", 0, start_idx) + 1
+    start_line = full_text.count("\n", 0, start_index) + 1
     end_line = start_line + chunk_text.count("\n")
-    next_search_from = start_idx + 1
+    next_search_from = start_index + 1
     return start_line, end_line, next_search_from
 
 
-def chunk_file(
-    file_data: dict,
-    chunk_size: int = 1200,
-    chunk_overlap: int = 150,
-) -> list[Document]:
-    """Split one loaded source file into LangChain Documents with metadata."""
-    content = file_data["content"]
-    splitter = get_splitter(file_data["language"], chunk_size, chunk_overlap)
-    pieces = splitter.split_text(content)
+def chunk_file(file_data: dict, chunk_size: int = 1200, chunk_overlap: int = 150):
+    """Split one source file into LangChain Document objects with metadata."""
+    # Step 1: Pick the right splitter for this programming language
+    splitter = create_splitter(file_data["language"], chunk_size, chunk_overlap)
 
-    chunks = []
+    # Step 2: Split file content into text chunks
+    full_text = file_data["content"]
+    text_chunks = splitter.split_text(full_text)
+
+    # Step 3: Wrap each chunk in a LangChain Document with metadata
+    documents = []
     search_from = 0
 
-    for index, piece in enumerate(pieces):
-        start_line, end_line, search_from = find_line_range(content, piece, search_from)
+    for index, chunk_text in enumerate(text_chunks):
+        start_line, end_line, search_from = find_line_numbers(
+            full_text,
+            chunk_text,
+            search_from,
+        )
 
-        metadata = {
-            "repo_name": file_data["repo_name"],
-            "file_name": file_data["file_name"],
-            "file_path": file_data["file_path"],
-            "language": file_data["language"],
-            "extension": file_data["extension"],
-            "chunk_index": index,
-            "start_line": start_line,
-            "end_line": end_line,
-        }
+        doc = Document(
+            page_content=chunk_text,
+            metadata={
+                "repo_name": file_data["repo_name"],
+                "file_name": file_data["file_name"],
+                "file_path": file_data["file_path"],
+                "language": file_data["language"],
+                "extension": file_data["extension"],
+                "chunk_index": index,
+                "start_line": start_line,
+                "end_line": end_line,
+            },
+        )
+        documents.append(doc)
 
-        chunks.append(Document(page_content=piece, metadata=metadata))
-
-    return chunks
+    return documents
 
 
-def chunk_repository_files(
-    files: list[dict],
-    chunk_size: int = 1200,
-    chunk_overlap: int = 150,
-) -> list[Document]:
-    """Split all loaded repository files into chunks."""
-    all_chunks = []
+def chunk_repository_files(files: list, chunk_size: int = 1200, chunk_overlap: int = 150):
+    """Split every loaded file in a repository into LangChain Documents."""
+    all_documents = []
+
     for file_data in files:
-        file_chunks = chunk_file(file_data, chunk_size, chunk_overlap)
-        all_chunks.extend(file_chunks)
-    return all_chunks
+        file_docs = chunk_file(file_data, chunk_size, chunk_overlap)
+        all_documents.extend(file_docs)
+
+    return all_documents

@@ -7,7 +7,7 @@ interface MessageContentProps {
 
 export function MessageContent({ content }: MessageContentProps) {
   return (
-    <div className="space-y-2 text-sm leading-6 text-[#e6edf3]">
+    <div className="space-y-2.5 text-[13.5px] leading-6 text-[#e6edf3]">
       <ReactMarkdown
         components={{
           code({ className, children }) {
@@ -20,7 +20,7 @@ export function MessageContent({ content }: MessageContentProps) {
             }
 
             return (
-              <code className="rounded bg-[#21262d] px-1.5 py-0.5 font-mono text-[12.5px] text-[#f0f6fc]">
+              <code className="rounded-md border border-white/[0.08] bg-white/[0.06] px-1.5 py-0.5 font-mono text-[12px] text-[#79c0ff]">
                 {children}
               </code>
             );
@@ -29,13 +29,22 @@ export function MessageContent({ content }: MessageContentProps) {
             return <>{children}</>;
           },
           p({ children }) {
-            return <p className="leading-6">{children}</p>;
+            return <p className="leading-6 text-[#dce3ea]">{children}</p>;
           },
           ul({ children }) {
-            return <ul className="list-disc space-y-1 pl-5">{children}</ul>;
+            return <ul className="list-disc space-y-1.5 pl-5 text-[#dce3ea]">{children}</ul>;
           },
           ol({ children }) {
-            return <ol className="list-decimal space-y-1 pl-5">{children}</ol>;
+            return <ol className="list-decimal space-y-1.5 pl-5 text-[#dce3ea]">{children}</ol>;
+          },
+          h1({ children }) {
+            return <h1 className="pt-1 text-base font-semibold text-white">{children}</h1>;
+          },
+          h2({ children }) {
+            return <h2 className="pt-1 text-sm font-semibold text-white">{children}</h2>;
+          },
+          h3({ children }) {
+            return <h3 className="pt-0.5 text-[13.5px] font-semibold text-white">{children}</h3>;
           },
           strong({ children }) {
             return <strong className="font-semibold text-white">{children}</strong>;

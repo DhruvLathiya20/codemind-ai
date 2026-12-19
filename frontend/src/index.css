@@ -1,23 +1,157 @@
 @import "tailwindcss";
 @import "highlight.js/styles/github-dark.css";
 
+:root {
+  color-scheme: dark;
+}
+
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  background-color: #0d1117;
-  color: #e6edf3;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: #171717;
+  color: #f3f3f3;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Signature Stitch-style matte charcoal canvas with fine dot matrix */
+.stitch-canvas {
+  background-color: #171717;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Floating glass surface used consistently across sidebar, header, and panels */
+.stitch-surface {
+  background: linear-gradient(180deg, rgba(31, 31, 31, 0.94) 0%, rgba(26, 26, 26, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 20px 45px -24px rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(14px);
+}
+
+/* Signature stardust light glow behind the hero prompt box */
+.stitch-prompt-shell {
+  position: relative;
+  border-radius: 1.25rem;
+  padding: 1px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.14) 24%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  box-shadow:
+    0 -12px 42px -18px rgba(255, 255, 255, 0.25),
+    0 24px 60px -24px rgba(0, 0, 0, 0.8);
+}
+
+.stitch-prompt-shell-sm {
+  position: relative;
+  border-radius: 1.125rem;
+  padding: 1px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.1) 35%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  box-shadow:
+    0 -6px 26px -14px rgba(255, 255, 255, 0.18),
+    0 18px 42px -18px rgba(0, 0, 0, 0.8);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stitch-prompt-shell-sm:focus-within {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.18) 38%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  box-shadow:
+    0 -10px 34px -14px rgba(255, 255, 255, 0.28),
+    0 18px 48px -18px rgba(0, 0, 0, 0.85);
+}
+
+.stitch-prompt-inner {
+  border-radius: calc(1.25rem - 1px);
+  background:
+    radial-gradient(420px circle at 88% 35%, rgba(255, 255, 255, 0.09), transparent 65%),
+    radial-gradient(280px circle at 12% 85%, rgba(255, 255, 255, 0.05), transparent 65%),
+    linear-gradient(180deg, #1d1d1d 0%, #181818 100%);
+}
+
+.stitch-prompt-inner-sm {
+  border-radius: calc(1.125rem - 1px);
+  background:
+    radial-gradient(300px circle at 92% 40%, rgba(255, 255, 255, 0.07), transparent 65%),
+    linear-gradient(180deg, #1e1e1e 0%, #191919 100%);
+}
+
+/* Soft subtle hover lift for interactive cards */
+.stitch-card-hover {
+  transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.stitch-card-hover:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 pre code.hljs {
   background: transparent;
   padding: 0;
-  font-size: 13px;
-  line-height: 1.55;
+  font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 
-/* Subtle dark scrollbars */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+.animate-shimmer {
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes softPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.animate-soft-pulse {
+  animation: softPulse 1.8s ease-in-out infinite;
+}
+
+/* Minimal monochrome dark scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -25,10 +159,10 @@ pre code.hljs {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #30363d;
+  background: rgba(255, 255, 255, 0.12);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #484f58;
+  background: rgba(255, 255, 255, 0.26);
 }

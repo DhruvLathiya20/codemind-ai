@@ -11,6 +11,7 @@ import {
   FolderTree,
   GitBranch,
   Github,
+  Home,
   Layers,
   LayoutDashboard,
   LayoutGrid,
@@ -133,8 +134,10 @@ export default function App() {
 
   const [tab, setTab] = useState("chat");
   const [messages, setMessages] = useState([]);
+  const [loadingRepo, setLoadingRepo] = useState(false);
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [copiedMsgIdx, setCopiedMsgIdx] = useState(null);
 
   const [files, setFiles] = useState([]);
@@ -143,6 +146,10 @@ export default function App() {
 
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
+
+  // Track currently selected repo id to prevent stale async responses overwriting state
+  const activeRepoIdRef = useRef(null);
+  const toastTimerRef = useRef(null);
   const chatEndRef = useRef(null);
   const heroInputRef = useRef(null);
   const chatInputRef = useRef(null);
@@ -150,10 +157,15 @@ export default function App() {
   useEffect(() => {
     verifyHealth();
     loadRepos();
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (messages.length > 0 || asking) {
+      chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages, asking]);
 
   const filteredRepos = useMemo(() => {
@@ -171,10 +183,24 @@ export default function App() {
   }, [repoSearch]);
 
   function showToast(text) {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast(text);
-    setTimeout(() => {
-      setToast((current) => (current === text ? null : current));
-    }, 2400);
+    toastTimerRef.current = setTimeout(() => setToast(null), 2400);
+  }
+
+  function goHome() {
+    activeRepoIdRef.current = null;
+    setActiveRepo(null);
+    setTab("chat");
+    setMessages([]);
+    setQuestion("");
+    setFiles([]);
+    setSelectedFile(null);
+    setLoadingRepo(false);
+    setLoadingFile(false);
+    setAsking(false);
+    setError(null);
+    if (chatInputRef.current) chatInputRef.current.style.height = "auto";
   }
 
   async function verifyHealth() {
@@ -189,33 +215,60 @@ export default function App() {
   async function loadRepos() {
     try {
       const data = await fetchRepos();
-      setRepos(data.repos);
+      setRepos(Array.isArray(data?.repos) ? data.repos : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not connect to backend API.");
+      setError(err?.message || "Could not connect to backend API.");
     }
   }
 
   async function selectRepo(repo) {
+    if (!repo?.repo_id) return;
+
+    activeRepoIdRef.current = repo.repo_id;
     setActiveRepo(repo);
+    setTab("chat");
     setError(null);
+    setQuestion("");
     setSelectedFile(null);
+    setLoadingFile(false);
+    setAsking(false);
+    setMessages([]);
+    setFiles([]);
+    setLoadingRepo(true);
+    if (chatInputRef.current) chatInputRef.current.style.height = "auto";
 
     try {
       const [historyData, filesData] = await Promise.all([
         fetchChatHistory(repo.repo_id),
         fetchRepoFiles(repo.repo_id),
       ]);
-      setMessages(historyData.messages);
-      setFiles(filesData.files);
+
+      // Ignore stale responses if the user switched repos before fetch finished
+      if (activeRepoIdRef.current !== repo.repo_id) return;
+
+      setMessages(Array.isArray(historyData?.messages) ? historyData.messages : []);
+      setFiles(Array.isArray(filesData?.files) ? filesData.files : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load repository details.");
+      if (activeRepoIdRef.current !== repo.repo_id) return;
+      setError(err?.message || "Failed to load repository details.");
+    } finally {
+      if (activeRepoIdRef.current === repo.repo_id) {
+        setLoadingRepo(false);
+      }
     }
   }
 
   async function handleIndex(urlToIndex, overwrite = false) {
+    if (indexing) return;
     const trimmed = normalizeGitHubUrl(urlToIndex);
+
     if (!trimmed) {
       setError("Please enter a public GitHub repository URL.");
+      return;
+    }
+
+    if (!trimmed.startsWith("https://github.com/")) {
+      setError("Use a public GitHub URL like https://github.com/owner/repo or owner/repo.");
       return;
     }
 
@@ -227,12 +280,11 @@ export default function App() {
       const summary = await indexRepository(trimmed, overwrite);
       setRepoUrl("");
       const data = await fetchRepos();
-      setRepos(data.repos);
+      setRepos(Array.isArray(data?.repos) ? data.repos : []);
       await selectRepo(summary);
-      setTab("chat");
       showToast(overwrite ? "Repository re-indexed" : "Repository indexed");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Indexing failed.");
+      setError(err?.message || "Indexing failed.");
     } finally {
       setIndexing(false);
       setIndexingTargetUrl("");
@@ -243,22 +295,19 @@ export default function App() {
     setError(null);
     try {
       await deleteRepository(repoId);
-      const updated = repos.filter((r) => r.repo_id !== repoId);
-      setRepos(updated);
-      if (activeRepo?.repo_id === repoId) {
-        setActiveRepo(null);
-        setMessages([]);
-        setFiles([]);
-        setSelectedFile(null);
+      setRepos((prev) => prev.filter((r) => r.repo_id !== repoId));
+      if (activeRepoIdRef.current === repoId) {
+        goHome();
       }
       showToast("Repository deleted");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed.");
+      setError(err?.message || "Delete failed.");
     }
   }
 
   async function handleAsk(textToSend) {
-    if (!activeRepo || asking) return;
+    if (!activeRepo || asking || loadingRepo) return;
+    const targetRepoId = activeRepo.repo_id;
     const prompt = String(textToSend ?? question).trim();
     if (!prompt) return;
 
@@ -271,48 +320,68 @@ export default function App() {
     setMessages((prev) => [...prev, userMessage]);
 
     try {
-      const result = await sendChatQuestion(activeRepo.repo_id, prompt);
+      const result = await sendChatQuestion(targetRepoId, prompt);
+      if (activeRepoIdRef.current !== targetRepoId) return;
+
       const assistantMessage = {
         role: "assistant",
-        content: result.answer,
-        sources: result.sources,
-        search_query: result.search_query,
+        content: result?.answer || "No answer returned.",
+        sources: Array.isArray(result?.sources) ? result.sources : [],
+        search_query: result?.search_query || "",
       };
       setMessages((prev) => [...prev, assistantMessage]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to get answer.");
+      if (activeRepoIdRef.current !== targetRepoId) return;
+      // Roll back the failed message and restore the user's draft so state stays clean
+      setMessages((prev) => prev.slice(0, -1));
+      setQuestion(prompt);
+      setError(err?.message || "Failed to get answer.");
     } finally {
-      setAsking(false);
+      if (activeRepoIdRef.current === targetRepoId) {
+        setAsking(false);
+      }
     }
   }
 
   async function handleClearChat() {
-    if (!activeRepo) return;
+    if (!activeRepo || clearing || asking) return;
+    const targetRepoId = activeRepo.repo_id;
     setError(null);
+    setClearing(true);
+
     try {
-      await clearChatHistory(activeRepo.repo_id);
-      setMessages([]);
+      await clearChatHistory(targetRepoId);
+      if (activeRepoIdRef.current !== targetRepoId) return;
+      goHome();
       showToast("Chat cleared");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not clear chat.");
+      setError(err?.message || "Could not clear chat.");
+    } finally {
+      setClearing(false);
     }
   }
 
   async function handleOpenFile(file) {
-    if (!activeRepo) return;
+    if (!activeRepo || !file?.file_path) return;
+    const targetRepoId = activeRepo.repo_id;
     setLoadingFile(true);
     setError(null);
+
     try {
-      const data = await fetchFileContent(activeRepo.repo_id, file.file_path);
+      const data = await fetchFileContent(targetRepoId, file.file_path);
+      if (activeRepoIdRef.current !== targetRepoId) return;
       setSelectedFile({
         path: data.file_path,
-        language: file.language,
-        content: data.content,
+        language: file.language || "text",
+        content: data.content || "",
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not open file.");
+      if (activeRepoIdRef.current !== targetRepoId) return;
+      setError(err?.message || "Could not open file.");
     } finally {
-      setLoadingFile(false);
+      if (activeRepoIdRef.current === targetRepoId) {
+        setLoadingFile(false);
+      }
     }
   }
 
@@ -323,17 +392,21 @@ export default function App() {
       match || {
         file_name: filePath.split("/").pop() || filePath,
         file_path: filePath,
-        language,
+        language: language || "text",
         size_kb: 0,
       }
     );
   }
 
   async function handleCopyAnswer(content, idx) {
-    await navigator.clipboard.writeText(content);
-    setCopiedMsgIdx(idx);
-    showToast("Answer copied");
-    setTimeout(() => setCopiedMsgIdx(null), 1500);
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedMsgIdx(idx);
+      showToast("Answer copied");
+      setTimeout(() => setCopiedMsgIdx(null), 1500);
+    } catch {
+      setError("Could not copy to clipboard.");
+    }
   }
 
   return (
@@ -350,14 +423,14 @@ export default function App() {
         </div>
       )}
 
-      {/* Minimal Top Bar */}
+      {/* Minimal Top Bar (Consistent across Home & Repo views) */}
       <header className="relative z-10 flex h-14 shrink-0 items-center justify-between px-5">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
             onClick={() => setSidebarOpen((v) => !v)}
-            className="rounded-full p-1.5 text-[#9a9a9a] transition hover:bg-white/[0.08] hover:text-white"
+            className="btn-press rounded-full p-1.5 text-[#9a9a9a] hover:bg-white/[0.08] hover:text-white"
           >
             {sidebarOpen ? (
               <PanelLeftClose className="h-4 w-4" />
@@ -367,18 +440,28 @@ export default function App() {
           </button>
           <button
             type="button"
-            onClick={() => setActiveRepo(null)}
-            className="text-lg font-semibold tracking-tight text-white transition hover:opacity-85"
+            onClick={goHome}
+            className="btn-press text-lg font-semibold tracking-tight text-white hover:opacity-85"
           >
             CodeMind
           </button>
+          {activeRepo && (
+            <button
+              type="button"
+              onClick={goHome}
+              className="btn-press ml-1 inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-[#c9c9c9] hover:bg-white/[0.1] hover:text-white"
+            >
+              <Home className="h-3 w-3" />
+              Home
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={verifyHealth}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-[#b8b8b8] transition hover:bg-white/[0.08] hover:text-white"
+            className="btn-press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-[#b8b8b8] hover:bg-white/[0.08] hover:text-white"
           >
             <span
               className={`h-2 w-2 rounded-full ${
@@ -395,7 +478,7 @@ export default function App() {
             href="http://127.0.0.1:8000/docs"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#d4d4d4] transition hover:bg-white/[0.08] hover:text-white"
+            className="btn-press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#d4d4d4] hover:bg-white/[0.08] hover:text-white"
           >
             <BookOpen className="h-3.5 w-3.5" />
             Docs
@@ -404,7 +487,7 @@ export default function App() {
             href="https://github.com"
             target="_blank"
             rel="noreferrer"
-            className="rounded-full p-1.5 text-[#b8b8b8] transition hover:bg-white/[0.08] hover:text-white"
+            className="btn-press rounded-full p-1.5 text-[#b8b8b8] hover:bg-white/[0.08] hover:text-white"
           >
             <Github className="h-4 w-4" />
           </a>
@@ -501,8 +584,9 @@ export default function App() {
                           <button
                             type="button"
                             title="Re-index"
+                            disabled={indexing}
                             onClick={() => handleIndex(repo.clone_url, true)}
-                            className="rounded-full p-1.5 text-[#8e8e8e] hover:bg-white/10 hover:text-white"
+                            className="rounded-full p-1.5 text-[#8e8e8e] hover:bg-white/10 hover:text-white disabled:opacity-40"
                           >
                             <RefreshCw className="h-3 w-3" />
                           </button>
@@ -525,7 +609,7 @@ export default function App() {
                     key={ex.url}
                     type="button"
                     onClick={() => {
-                      setActiveRepo(null);
+                      goHome();
                       setRepoUrl(ex.url);
                       setTimeout(() => heroInputRef.current?.focus(), 50);
                     }}
@@ -547,7 +631,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setAddModalOpen(true)}
-              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-white/[0.1] bg-[#2a2a2a] py-2 text-xs font-medium text-white transition hover:bg-[#383838]"
+              className="btn-press mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-white/[0.1] bg-[#2a2a2a] py-2 text-xs font-medium text-white hover:bg-[#383838]"
             >
               <Plus className="h-3.5 w-3.5" />
               New repository
@@ -558,7 +642,7 @@ export default function App() {
         {/* Right Main Stage */}
         <main className="flex min-w-0 flex-1 flex-col">
           {error && (
-            <div className="mb-3 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-950/50 px-4 py-2.5 text-xs text-red-200">
+            <div className="mb-3 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-950/50 px-4 py-2.5 text-xs text-red-200 animate-fade-in-up">
               <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
               <span className="flex-1">{error}</span>
               <button
@@ -578,7 +662,7 @@ export default function App() {
           )}
 
           {!activeRepo ? (
-            /* Welcome Home Stage */
+            /* Single Home View (always identical whenever Home is open) */
             <div className="flex flex-1 flex-col overflow-y-auto px-4 py-6 lg:px-12">
               <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center animate-fade-in-up">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -593,14 +677,6 @@ export default function App() {
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Import GitHub URL
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleIndex("https://github.com/octocat/Hello-World")}
-                      className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-transparent px-4 py-2 text-xs font-medium text-[#d4d4d4] hover:bg-white/[0.06] hover:text-white"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Try demo repo
                     </button>
                   </div>
                 </div>
@@ -634,7 +710,7 @@ export default function App() {
                         type="button"
                         title="Paste example URL"
                         onClick={() => setRepoUrl("https://github.com/encode/httpx")}
-                        className="flex h-9 w-9 items-center justify-center rounded-full text-[#b8b8b8] transition hover:bg-white/[0.08] hover:text-white"
+                        className="btn-press flex h-9 w-9 items-center justify-center rounded-full text-[#b8b8b8] hover:bg-white/[0.08] hover:text-white"
                       >
                         <Link2 className="h-4 w-4" />
                       </button>
@@ -650,7 +726,7 @@ export default function App() {
                           type="submit"
                           disabled={indexing || !repoUrl.trim()}
                           title="Analyze repository"
-                          className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#171717] transition hover:bg-[#e5e5e5] disabled:cursor-not-allowed disabled:bg-white/20 disabled:text-white/40"
+                          className="btn-press flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#171717] hover:bg-[#e5e5e5] disabled:cursor-not-allowed disabled:bg-white/20 disabled:text-white/40"
                         >
                           {indexing ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -671,7 +747,7 @@ export default function App() {
                       setSidebarTab("examples");
                       setSidebarOpen(true);
                     }}
-                    className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/[0.09] bg-[#1e1e1e]/90 px-4 py-2 text-xs transition hover:border-white/25 hover:bg-[#262626]"
+                    className="btn-press inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/[0.09] bg-[#1e1e1e]/90 px-4 py-2 text-xs hover:border-white/25 hover:bg-[#262626]"
                   >
                     <span className="font-semibold text-white">Hybrid Search</span>
                     <span className="text-[#9a9a9a]">
@@ -721,9 +797,9 @@ export default function App() {
               </div>
             </div>
           ) : (
-            /* Active Repo Workspace */
+            /* Single Consistent Active Repo Workspace */
             <div className="flex min-h-0 flex-1 flex-col gap-3">
-              {/* Header with Integrated Hairline Language Bar */}
+              {/* Persistent Floating Header */}
               <div className="stitch-surface relative overflow-hidden rounded-2xl px-5 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -746,28 +822,20 @@ export default function App() {
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#8e8e8e]">
                         <span>{activeRepo.file_count} files</span>
                         <span className="text-[#555]">·</span>
-                        <span>{activeRepo.chunk_count.toLocaleString()} chunks</span>
+                        <span>{Number(activeRepo.chunk_count || 0).toLocaleString()} chunks</span>
                         <span className="text-[#555]">·</span>
                         <span>{activeRepo.size_mb} MB</span>
-                        <span className="hidden text-[#555] sm:inline">·</span>
-                        <span className="hidden text-[#7a7a7a] sm:inline">
-                          {Object.entries(activeRepo.languages)
-                            .sort((a, b) => b[1] - a[1])
-                            .slice(0, 3)
-                            .map(([lang]) => lang)
-                            .join(", ")}
-                        </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Pill Segmented Tabs */}
+                  {/* Pill Tabs + Clear */}
                   <div className="flex items-center gap-2">
                     <div className="flex rounded-full bg-white/[0.06] p-1">
                       <button
                         type="button"
                         onClick={() => setTab("chat")}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                        className={`btn-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${
                           tab === "chat"
                             ? "bg-white text-[#171717] shadow-sm"
                             : "text-[#a3a3a3] hover:text-white"
@@ -779,7 +847,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setTab("files")}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                        className={`btn-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${
                           tab === "files"
                             ? "bg-white text-[#171717] shadow-sm"
                             : "text-[#a3a3a3] hover:text-white"
@@ -791,7 +859,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setTab("overview")}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                        className={`btn-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${
                           tab === "overview"
                             ? "bg-white text-[#171717] shadow-sm"
                             : "text-[#a3a3a3] hover:text-white"
@@ -802,13 +870,14 @@ export default function App() {
                       </button>
                     </div>
 
-                    {tab === "chat" && messages.length > 0 && (
+                    {tab === "chat" && (
                       <button
                         type="button"
+                        disabled={clearing || asking}
                         onClick={handleClearChat}
-                        className="rounded-full border border-white/[0.09] px-3 py-1.5 text-xs text-[#a3a3a3] transition hover:bg-white/[0.08] hover:text-white"
+                        className="btn-press rounded-full border border-white/[0.09] px-3 py-1.5 text-xs text-[#a3a3a3] hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        Clear
+                        {clearing ? "Clearing..." : "Clear"}
                       </button>
                     )}
                   </div>
@@ -816,11 +885,11 @@ export default function App() {
 
                 {/* Integrated 3px hairline language bar */}
                 <div className="absolute inset-x-0 bottom-0 flex h-[3px] w-full overflow-hidden bg-white/[0.03]">
-                  {Object.entries(activeRepo.languages)
+                  {Object.entries(activeRepo.languages || {})
                     .sort((a, b) => b[1] - a[1])
                     .map(([lang, count]) => {
                       const total =
-                        Object.values(activeRepo.languages).reduce((s, n) => s + n, 0) || 1;
+                        Object.values(activeRepo.languages || {}).reduce((s, n) => s + n, 0) || 1;
                       return (
                         <div
                           key={lang}
@@ -836,108 +905,58 @@ export default function App() {
               </div>
 
               {tab === "chat" ? (
-                <div key="tab-chat" className="flex min-h-0 flex-1 gap-3 animate-fade-in-up">
-                  {messages.length === 0 ? (
-                    <section className="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-6 lg:px-10">
-                      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center animate-fade-in-up">
-                        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                          <div>
-                            <h3 className="text-3xl font-normal tracking-tight text-white sm:text-4xl">
-                              <span className="hero-shimmer-text">Ask about {activeRepo.name}...</span>
+                /* Single Fixed Chat Layout (never jumps or switches UI on Clear!) */
+                <section className="flex min-h-0 flex-1 flex-col animate-fade-in-up">
+                  <div className="flex-1 overflow-y-auto px-2 py-5 lg:px-8">
+                    <div className="mx-auto flex min-h-full max-w-4xl flex-col">
+                      {loadingRepo ? (
+                        <div className="flex flex-1 items-center justify-center gap-2.5 text-sm text-[#9a9a9a]">
+                          <Loader2 className="h-4 w-4 animate-spin text-white" />
+                          <span>Loading conversation...</span>
+                        </div>
+                      ) : messages.length === 0 ? (
+                        /* Compact inline empty state INSIDE the exact same chat layout */
+                        <div className="my-auto py-8 animate-fade-in-up">
+                          <div className="mb-6 text-center">
+                            <h3 className="text-2xl font-normal tracking-tight text-white sm:text-3xl">
+                              <span className="hero-shimmer-text">
+                                Ask about {activeRepo.name}...
+                              </span>
                             </h3>
                             <p className="mt-1.5 text-xs text-[#8e8e8e]">
-                              Hybrid BM25 + semantic retrieval across{" "}
-                              {activeRepo.chunk_count.toLocaleString()} indexed chunks.
+                              Pick a starter question below or type your own in the box below.
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setTab("files")}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-[#d4d4d4] transition hover:bg-white/[0.1] hover:text-white"
-                          >
-                            <FolderTree className="h-3.5 w-3.5" />
-                            Browse {activeRepo.file_count} files
-                          </button>
-                        </div>
 
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            handleAsk();
-                          }}
-                          className="stitch-prompt-shell"
-                        >
-                          <div className="stitch-prompt-inner flex min-h-[168px] flex-col justify-between p-5">
-                            <textarea
-                              ref={chatInputRef}
-                              rows={3}
-                              value={question}
-                              onChange={(e) => setQuestion(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" && !e.shiftKey) {
-                                  e.preventDefault();
-                                  handleAsk();
-                                }
-                              }}
-                              placeholder={`Ask anything about ${activeRepo.owner}/${activeRepo.name}...`}
-                              className="w-full resize-none bg-transparent text-[15px] text-white placeholder-[#8e8e8e] focus:outline-none"
-                            />
-                            <div className="flex items-center justify-between gap-2 pt-3">
-                              <span className="text-[11px] text-[#777]">
-                                Enter to send · Shift+Enter for new line
-                              </span>
-                              <div className="flex items-center gap-2">
-                                <span className="rounded-full border border-white/[0.08] bg-white/[0.05] px-3 py-1 text-[11px] font-medium text-[#d4d4d4]">
-                                  Hybrid RAG
-                                </span>
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            {QUICK_ACTIONS.map((action, idx) => {
+                              const Icon = action.icon;
+                              return (
                                 <button
-                                  type="submit"
-                                  disabled={asking || !question.trim()}
-                                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#171717] transition hover:bg-[#e5e5e5] disabled:cursor-not-allowed disabled:bg-white/20 disabled:text-white/40"
+                                  key={action.title}
+                                  type="button"
+                                  onClick={() => handleAsk(action.prompt)}
+                                  style={{ animationDelay: `${idx * 55}ms` }}
+                                  className="stitch-surface stitch-card-hover animate-fade-in-up flex items-start gap-3 rounded-2xl p-3.5 text-left"
                                 >
-                                  {asking ? (
-                                    <Loader2 className="h-4 w-4 animate-spin" />
-                                  ) : (
-                                    <ArrowUp className="h-4 w-4" />
-                                  )}
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </form>
-
-                        <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                          {QUICK_ACTIONS.map((action, idx) => {
-                            const Icon = action.icon;
-                            return (
-                              <button
-                                key={action.title}
-                                type="button"
-                                onClick={() => handleAsk(action.prompt)}
-                                style={{ animationDelay: `${idx * 65}ms` }}
-                                className="stitch-surface stitch-card-hover animate-fade-in-up flex items-start gap-3 rounded-2xl p-3.5 text-left"
-                              >
-                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-[#d4d4d4]">
-                                  <Icon className="h-4 w-4" />
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="text-xs font-medium text-white">
-                                    {action.title}
+                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-[#d4d4d4]">
+                                    <Icon className="h-4 w-4" />
                                   </div>
-                                  <p className="mt-0.5 truncate text-[11px] text-[#8e8e8e]">
-                                    {action.prompt}
-                                  </p>
-                                </div>
-                              </button>
-                            );
-                          })}
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-medium text-white">
+                                      {action.title}
+                                    </div>
+                                    <p className="mt-0.5 truncate text-[11px] text-[#8e8e8e]">
+                                      {action.prompt}
+                                    </p>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                      </div>
-                    </section>
-                  ) : (
-                    <section className="flex min-w-0 flex-1 flex-col">
-                      <div className="flex-1 overflow-y-auto px-2 py-5 lg:px-8">
-                        <div className="mx-auto max-w-4xl space-y-6">
+                      ) : (
+                        <div className="space-y-6">
                           {messages.map((msg, idx) => {
                             const isUser = msg.role === "user";
 
@@ -983,7 +1002,7 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => handleCopyAnswer(msg.content, idx)}
-                                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-[#8e8e8e] opacity-70 transition hover:bg-white/[0.08] hover:text-white group-hover:opacity-100"
+                                    className="btn-press inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-[#8e8e8e] opacity-70 hover:bg-white/[0.08] hover:text-white group-hover:opacity-100"
                                   >
                                     {copiedMsgIdx === idx ? (
                                       <Check className="h-3 w-3 text-emerald-400" />
@@ -1007,7 +1026,7 @@ export default function App() {
                                           onClick={() =>
                                             handleJumpToFile(src.file_path, src.language)
                                           }
-                                          className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#1f1f1f] px-2.5 py-1 font-mono text-[11px] text-[#d4d4d4] transition hover:border-white/30 hover:bg-[#2a2a2a] hover:text-white"
+                                          className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#1f1f1f] px-2.5 py-1 font-mono text-[11px] text-[#d4d4d4] hover:border-white/30 hover:bg-[#2a2a2a] hover:text-white"
                                         >
                                           <span
                                             className="h-1.5 w-1.5 rounded-full"
@@ -1033,7 +1052,7 @@ export default function App() {
                           })}
 
                           {asking && (
-                            <div className="flex items-start gap-2.5 pl-0 animate-fade-in-up">
+                            <div className="flex items-start gap-2.5 animate-fade-in-up">
                               <div className="flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/[0.08]">
                                 <Loader2 className="h-3 w-3 animate-spin text-white" />
                               </div>
@@ -1054,51 +1073,57 @@ export default function App() {
                           )}
                           <div ref={chatEndRef} />
                         </div>
-                      </div>
+                      )}
+                    </div>
+                  </div>
 
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          handleAsk();
-                        }}
-                        className="px-2 pb-1 pt-2 lg:px-8"
-                      >
-                        <div className="stitch-prompt-shell-sm mx-auto max-w-4xl">
-                          <div className="stitch-prompt-inner-sm flex items-end gap-2 px-4 py-2.5">
-                            <textarea
-                              ref={chatInputRef}
-                              rows={1}
-                              value={question}
-                              onChange={(e) => {
-                                setQuestion(e.target.value);
-                                e.target.style.height = "auto";
-                                e.target.style.height = `${Math.min(e.target.scrollHeight, 130)}px`;
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter" && !e.shiftKey) {
-                                  e.preventDefault();
-                                  handleAsk();
-                                }
-                              }}
-                              placeholder={`Follow up on ${activeRepo.name}...`}
-                              className="max-h-32 flex-1 resize-none bg-transparent py-1 text-sm text-white placeholder-[#8e8e8e] focus:outline-none"
-                            />
-                            <span className="hidden rounded-full border border-white/[0.08] bg-white/[0.05] px-2.5 py-1 text-[10px] font-medium text-[#c9c9c9] sm:inline-flex">
-                              Hybrid RAG
-                            </span>
-                            <button
-                              type="submit"
-                              disabled={asking || !question.trim()}
-                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#171717] transition hover:bg-[#e5e5e5] disabled:cursor-not-allowed disabled:bg-white/20 disabled:text-white/40"
-                            >
-                              <ArrowUp className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </div>
-                      </form>
-                    </section>
-                  )}
-                </div>
+                  {/* Persistent Glowing Bottom Composer (ALWAYS in the same spot!) */}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleAsk();
+                    }}
+                    className="px-2 pb-1 pt-2 lg:px-8"
+                  >
+                    <div className="stitch-prompt-shell-sm mx-auto max-w-4xl">
+                      <div className="stitch-prompt-inner-sm flex items-end gap-2 px-4 py-2.5">
+                        <textarea
+                          ref={chatInputRef}
+                          rows={1}
+                          value={question}
+                          disabled={loadingRepo}
+                          onChange={(e) => {
+                            setQuestion(e.target.value);
+                            e.target.style.height = "auto";
+                            e.target.style.height = `${Math.min(e.target.scrollHeight, 130)}px`;
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && !e.shiftKey) {
+                              e.preventDefault();
+                              handleAsk();
+                            }
+                          }}
+                          placeholder={`Ask about ${activeRepo.name}... (Shift+Enter for new line)`}
+                          className="max-h-32 flex-1 resize-none bg-transparent py-1 text-sm text-white placeholder-[#8e8e8e] focus:outline-none disabled:opacity-50"
+                        />
+                        <span className="hidden rounded-full border border-white/[0.08] bg-white/[0.05] px-2.5 py-1 text-[10px] font-medium text-[#c9c9c9] sm:inline-flex">
+                          Hybrid RAG
+                        </span>
+                        <button
+                          type="submit"
+                          disabled={asking || loadingRepo || !question.trim()}
+                          className="btn-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#171717] hover:bg-[#e5e5e5] disabled:cursor-not-allowed disabled:bg-white/20 disabled:text-white/40"
+                        >
+                          {asking ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <ArrowUp className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </section>
               ) : tab === "files" ? (
                 <div key="tab-files" className="flex min-h-0 flex-1 animate-fade-in-up">
                   <FileExplorer

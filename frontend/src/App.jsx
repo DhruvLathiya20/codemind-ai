@@ -338,16 +338,20 @@ export default function App() {
 
   return (
     <div className="stitch-canvas flex h-screen flex-col overflow-hidden text-[#f3f3f3]">
+      {/* Drifting ambient background spotlights */}
+      <div aria-hidden="true" className="ambient-orb ambient-orb-1" />
+      <div aria-hidden="true" className="ambient-orb ambient-orb-2" />
+
       {/* Subtle Toast */}
       {toast && (
-        <div className="fixed right-5 top-14 z-50 flex items-center gap-2 rounded-full border border-white/15 bg-[#262626]/95 px-4 py-1.5 text-xs font-medium text-white shadow-xl backdrop-blur-md animate-fade-in-up">
+        <div className="fixed right-5 top-14 z-50 flex items-center gap-2 rounded-full border border-white/15 bg-[#262626]/95 px-4 py-1.5 text-xs font-medium text-white shadow-xl backdrop-blur-md animate-slide-in-right">
           <Check className="h-3.5 w-3.5 text-emerald-400" />
           <span>{toast}</span>
         </div>
       )}
 
       {/* Minimal Top Bar */}
-      <header className="flex h-14 shrink-0 items-center justify-between px-5">
+      <header className="relative z-10 flex h-14 shrink-0 items-center justify-between px-5">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -408,10 +412,10 @@ export default function App() {
       </header>
 
       {/* Main Split Workspace */}
-      <div className="flex min-h-0 flex-1 gap-4 px-4 pb-4">
+      <div className="relative z-10 flex min-h-0 flex-1 gap-4 px-4 pb-4">
         {/* Floating Rounded Sidebar */}
         {sidebarOpen && (
-          <aside className="stitch-surface flex w-76 shrink-0 flex-col rounded-2xl p-3">
+          <aside className="stitch-surface flex w-76 shrink-0 flex-col rounded-2xl p-3 animate-fade-in-up">
             {/* Segmented Pill Toggle */}
             <div className="mb-3 grid grid-cols-2 rounded-full bg-[#2a2a2a] p-1">
               <button
@@ -466,13 +470,14 @@ export default function App() {
                     No repositories yet. Paste a GitHub URL on the right to start.
                   </div>
                 ) : (
-                  filteredRepos.map((repo) => {
+                  filteredRepos.map((repo, idx) => {
                     const isActive = activeRepo?.repo_id === repo.repo_id;
                     const primaryLang = getPrimaryLanguage(repo.languages);
                     return (
                       <div
                         key={repo.repo_id}
-                        className={`group flex items-center justify-between gap-2 rounded-xl px-2 py-2 transition ${
+                        style={{ animationDelay: `${Math.min(idx * 45, 360)}ms` }}
+                        className={`group flex items-center justify-between gap-2 rounded-xl px-2 py-2 transition animate-fade-in-up ${
                           isActive ? "bg-[#2f2f2f]" : "hover:bg-white/[0.05]"
                         }`}
                       >
@@ -578,13 +583,13 @@ export default function App() {
               <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center animate-fade-in-up">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                   <h2 className="text-4xl font-normal tracking-tight text-white sm:text-5xl">
-                    Welcome to CodeMind..
+                    <span className="hero-shimmer-text">Welcome to CodeMind...</span>
                   </h2>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setAddModalOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#232323] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#303030]"
+                      className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#232323] px-4 py-2 text-xs font-medium text-white hover:bg-[#303030]"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Import GitHub URL
@@ -592,7 +597,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => handleIndex("https://github.com/octocat/Hello-World")}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-transparent px-4 py-2 text-xs font-medium text-[#d4d4d4] transition hover:bg-white/[0.06] hover:text-white"
+                      className="btn-press inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-transparent px-4 py-2 text-xs font-medium text-[#d4d4d4] hover:bg-white/[0.06] hover:text-white"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Try demo repo
@@ -685,12 +690,13 @@ export default function App() {
                       Jump back into a repository
                     </h3>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      {repos.slice(0, 6).map((repo) => (
+                      {repos.slice(0, 6).map((repo, idx) => (
                         <button
                           key={repo.repo_id}
                           type="button"
                           onClick={() => selectRepo(repo)}
-                          className="group rounded-2xl border border-white/[0.08] bg-[#1e1e1e]/90 p-4 text-left transition hover:border-white/25 hover:bg-[#242424]"
+                          style={{ animationDelay: `${idx * 60}ms` }}
+                          className="stitch-surface stitch-card-hover group animate-fade-in-up rounded-2xl p-4 text-left"
                         >
                           <div className="mb-3 flex items-center gap-3">
                             <RepoThumbnail
@@ -830,14 +836,14 @@ export default function App() {
               </div>
 
               {tab === "chat" ? (
-                <div className="flex min-h-0 flex-1 gap-3">
+                <div key="tab-chat" className="flex min-h-0 flex-1 gap-3 animate-fade-in-up">
                   {messages.length === 0 ? (
                     <section className="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-6 lg:px-10">
                       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center animate-fade-in-up">
                         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                           <div>
                             <h3 className="text-3xl font-normal tracking-tight text-white sm:text-4xl">
-                              Ask about {activeRepo.name}..
+                              <span className="hero-shimmer-text">Ask about {activeRepo.name}...</span>
                             </h3>
                             <p className="mt-1.5 text-xs text-[#8e8e8e]">
                               Hybrid BM25 + semantic retrieval across{" "}
@@ -901,14 +907,15 @@ export default function App() {
                         </form>
 
                         <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                          {QUICK_ACTIONS.map((action) => {
+                          {QUICK_ACTIONS.map((action, idx) => {
                             const Icon = action.icon;
                             return (
                               <button
                                 key={action.title}
                                 type="button"
                                 onClick={() => handleAsk(action.prompt)}
-                                className="stitch-surface stitch-card-hover flex items-start gap-3 rounded-2xl p-3.5 text-left"
+                                style={{ animationDelay: `${idx * 65}ms` }}
+                                className="stitch-surface stitch-card-hover animate-fade-in-up flex items-start gap-3 rounded-2xl p-3.5 text-left"
                               >
                                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-[#d4d4d4]">
                                   <Icon className="h-4 w-4" />
@@ -1031,11 +1038,16 @@ export default function App() {
                                 <Loader2 className="h-3 w-3 animate-spin text-white" />
                               </div>
                               <div className="space-y-1.5 pt-0.5">
-                                <div className="text-xs text-[#b8b8b8]">
-                                  Thinking across {activeRepo.name}...
+                                <div className="flex items-center gap-1.5 text-xs text-[#c9c9c9]">
+                                  <span>Thinking across {activeRepo.name}</span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <span className="typing-dot h-1.5 w-1.5 rounded-full bg-white" />
+                                    <span className="typing-dot h-1.5 w-1.5 rounded-full bg-white" />
+                                    <span className="typing-dot h-1.5 w-1.5 rounded-full bg-white" />
+                                  </span>
                                 </div>
                                 <div className="relative h-1 w-48 overflow-hidden rounded-full bg-white/[0.08]">
-                                  <div className="absolute inset-y-0 left-0 w-1/2 rounded-full bg-gradient-to-r from-transparent via-white/75 to-transparent animate-shimmer" />
+                                  <div className="absolute inset-y-0 left-0 w-1/2 rounded-full bg-gradient-to-r from-transparent via-white/80 to-transparent animate-shimmer" />
                                 </div>
                               </div>
                             </div>
@@ -1088,19 +1100,23 @@ export default function App() {
                   )}
                 </div>
               ) : tab === "files" ? (
-                <FileExplorer
-                  files={files}
-                  selectedFile={selectedFile}
-                  loadingFile={loadingFile}
-                  onOpenFile={handleOpenFile}
-                />
+                <div key="tab-files" className="flex min-h-0 flex-1 animate-fade-in-up">
+                  <FileExplorer
+                    files={files}
+                    selectedFile={selectedFile}
+                    loadingFile={loadingFile}
+                    onOpenFile={handleOpenFile}
+                  />
+                </div>
               ) : (
-                <OverviewTab
-                  repo={activeRepo}
-                  indexing={indexing}
-                  onReindex={() => handleIndex(activeRepo.clone_url, true)}
-                  onDelete={() => handleDeleteRepo(activeRepo.repo_id)}
-                />
+                <div key="tab-overview" className="flex min-h-0 flex-1 animate-fade-in-up">
+                  <OverviewTab
+                    repo={activeRepo}
+                    indexing={indexing}
+                    onReindex={() => handleIndex(activeRepo.clone_url, true)}
+                    onDelete={() => handleDeleteRepo(activeRepo.repo_id)}
+                  />
+                </div>
               )}
             </div>
           )}

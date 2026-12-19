@@ -35,12 +35,13 @@ export function OverviewTab({ repo, onReindex, onDelete, indexing }) {
       <div className="mx-auto max-w-4xl space-y-4 py-1">
         {/* Bento Stats Grid */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {statCards.map((card) => {
+          {statCards.map((card, idx) => {
             const Icon = card.icon;
             return (
               <div
                 key={card.label}
-                className="stitch-surface stitch-card-hover rounded-2xl p-4"
+                style={{ animationDelay: `${idx * 65}ms` }}
+                className="stitch-surface stitch-card-hover animate-fade-in-up rounded-2xl p-4"
               >
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-[11px] font-medium text-[#8e8e8e]">{card.label}</span>

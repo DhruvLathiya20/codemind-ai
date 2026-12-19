@@ -67,7 +67,7 @@ export function AddRepoModal({ open, indexing, onClose, onSubmit }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg animate-fade-in-up rounded-2xl border border-white/[0.12] bg-[#1e1e1e] p-6 shadow-2xl shadow-black/70"
+        className="w-full max-w-lg animate-pop-in rounded-2xl border border-white/[0.12] bg-[#1e1e1e] p-6 shadow-2xl shadow-black/70"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">

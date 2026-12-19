@@ -5,6 +5,13 @@
   color-scheme: dark;
 }
 
+/* Registered CSS angle property for silky rotating border beam */
+@property --beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
 body {
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background-color: #171717;
@@ -13,37 +20,92 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Signature Stitch-style matte charcoal canvas with fine dot matrix */
+/* Matte charcoal canvas with dot-matrix texture + drifting ambient spotlights */
 .stitch-canvas {
+  position: relative;
   background-color: #171717;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.068) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
-/* Floating glass surface used consistently across sidebar, header, and panels */
+.ambient-orb {
+  position: fixed;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(85px);
+  opacity: 0.22;
+  z-index: 0;
+}
+
+.ambient-orb-1 {
+  width: 420px;
+  height: 420px;
+  top: -120px;
+  left: 22%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.45), transparent 70%);
+  animation: orbDriftOne 14s ease-in-out infinite alternate;
+}
+
+.ambient-orb-2 {
+  width: 360px;
+  height: 360px;
+  bottom: -140px;
+  right: 8%;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.45), transparent 70%);
+  animation: orbDriftTwo 18s ease-in-out infinite alternate;
+}
+
+@keyframes orbDriftOne {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(80px, 50px, 0) scale(1.12);
+  }
+}
+
+@keyframes orbDriftTwo {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-70px, -45px, 0) scale(1.15);
+  }
+}
+
+/* Floating glass surface */
 .stitch-surface {
-  background: linear-gradient(180deg, rgba(31, 31, 31, 0.94) 0%, rgba(26, 26, 26, 0.94) 100%);
+  background: linear-gradient(180deg, rgba(31, 31, 31, 0.92) 0%, rgba(25, 25, 25, 0.92) 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 20px 45px -24px rgba(0, 0, 0, 0.75);
+    0 20px 45px -24px rgba(0, 0, 0, 0.78);
   backdrop-filter: blur(14px);
 }
 
-/* Signature stardust light glow behind the hero prompt box */
+/* Animated rotating border beam around the hero prompt box */
+@keyframes rotateBeam {
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
 .stitch-prompt-shell {
   position: relative;
   border-radius: 1.25rem;
-  padding: 1px;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.42) 0%,
-    rgba(255, 255, 255, 0.14) 24%,
-    rgba(255, 255, 255, 0.07) 100%
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--beam-angle),
+    rgba(255, 255, 255, 0.08) 0deg,
+    rgba(255, 255, 255, 0.08) 235deg,
+    rgba(255, 255, 255, 0.65) 300deg,
+    rgba(16, 185, 129, 0.45) 330deg,
+    rgba(255, 255, 255, 0.08) 360deg
   );
+  animation: rotateBeam 7s linear infinite;
   box-shadow:
-    0 -12px 42px -18px rgba(255, 255, 255, 0.25),
-    0 24px 60px -24px rgba(0, 0, 0, 0.8);
+    0 -14px 44px -18px rgba(255, 255, 255, 0.24),
+    0 24px 60px -24px rgba(0, 0, 0, 0.85);
 }
 
 .stitch-prompt-shell-sm {
@@ -59,23 +121,26 @@ body {
   box-shadow:
     0 -6px 26px -14px rgba(255, 255, 255, 0.18),
     0 18px 42px -18px rgba(0, 0, 0, 0.8);
-  transition: background 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.25s ease;
 }
 
 .stitch-prompt-shell-sm:focus-within {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.46) 0%,
-    rgba(255, 255, 255, 0.18) 38%,
-    rgba(255, 255, 255, 0.09) 100%
+  background: conic-gradient(
+    from var(--beam-angle),
+    rgba(255, 255, 255, 0.1) 0deg,
+    rgba(255, 255, 255, 0.1) 240deg,
+    rgba(255, 255, 255, 0.6) 310deg,
+    rgba(16, 185, 129, 0.4) 340deg,
+    rgba(255, 255, 255, 0.1) 360deg
   );
+  animation: rotateBeam 6s linear infinite;
   box-shadow:
-    0 -10px 34px -14px rgba(255, 255, 255, 0.28),
-    0 18px 48px -18px rgba(0, 0, 0, 0.85);
+    0 -10px 36px -14px rgba(255, 255, 255, 0.28),
+    0 20px 52px -18px rgba(0, 0, 0, 0.9);
 }
 
 .stitch-prompt-inner {
-  border-radius: calc(1.25rem - 1px);
+  border-radius: calc(1.25rem - 1.5px);
   background:
     radial-gradient(420px circle at 88% 35%, rgba(255, 255, 255, 0.09), transparent 65%),
     radial-gradient(280px circle at 12% 85%, rgba(255, 255, 255, 0.05), transparent 65%),
@@ -89,28 +154,75 @@ body {
     linear-gradient(180deg, #1e1e1e 0%, #191919 100%);
 }
 
-/* Soft subtle hover lift for interactive cards */
+/* Shimmering headline text gradient */
+.hero-shimmer-text {
+  background: linear-gradient(
+    90deg,
+    #ffffff 0%,
+    #d4d4d4 35%,
+    #ffffff 52%,
+    #cfcfcf 75%,
+    #ffffff 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: textShimmer 7s linear infinite;
+}
+
+@keyframes textShimmer {
+  to {
+    background-position: -220% center;
+  }
+}
+
+/* Blinking greeting caret */
+@keyframes blinkCaret {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.animate-caret {
+  animation: blinkCaret 1.05s step-end infinite;
+}
+
+/* Soft lift + press micro-interactions */
 .stitch-card-hover {
-  transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.22s ease;
 }
 
 .stitch-card-hover:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 18px 34px -20px rgba(0, 0, 0, 0.85);
 }
 
-pre code.hljs {
-  background: transparent;
-  padding: 0;
-  font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
-  font-size: 12.5px;
-  line-height: 1.6;
+.stitch-card-hover:active {
+  transform: translateY(0) scale(0.985);
 }
 
+.btn-press {
+  transition: transform 0.14s ease, background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+}
+
+.btn-press:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* Entrance animations */
 @keyframes fadeInUp {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -119,9 +231,40 @@ pre code.hljs {
 }
 
 .animate-fade-in-up {
-  animation: fadeInUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeInUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-pop-in {
+  animation: popIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Subtle shimmering loading bar */
 @keyframes shimmer {
   0% {
     transform: translateX(-100%);
@@ -135,6 +278,30 @@ pre code.hljs {
   animation: shimmer 1.5s ease-in-out infinite;
 }
 
+/* Smooth animated typing dots */
+@keyframes dotBounce {
+  0%, 80%, 100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.typing-dot {
+  animation: dotBounce 1.2s ease-in-out infinite;
+}
+
+.typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
 @keyframes softPulse {
   0%, 100% {
     opacity: 1;
@@ -146,6 +313,23 @@ pre code.hljs {
 
 .animate-soft-pulse {
   animation: softPulse 1.8s ease-in-out infinite;
+}
+
+pre code.hljs {
+  background: transparent;
+  padding: 0;
+  font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+/* Respect accessibility preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Minimal monochrome dark scrollbars */

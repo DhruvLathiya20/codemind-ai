@@ -7,3 +7,11 @@ python-dotenv
 
 # Phase 6: Code-aware chunking
 langchain-text-splitters
+
+# Phase 7: Free local embeddings (CPU)
+langchain-huggingface
+sentence-transformers
+
+# Phase 8: Local vector database
+langchain-chroma
+chromadb

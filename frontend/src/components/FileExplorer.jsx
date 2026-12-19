@@ -1,27 +1,14 @@
 import { useMemo, useState } from "react";
 import { FileCode2, Loader2, Search, X } from "lucide-react";
-import type { RepoFile } from "../types";
 import { getLanguageColor } from "../utils/languageMeta";
 import { CodeBlock } from "./CodeBlock";
 
-interface FileExplorerProps {
-  files: RepoFile[];
-  selectedFile: { path: string; language: string; content: string } | null;
-  loadingFile: boolean;
-  onOpenFile: (file: RepoFile) => void;
-}
-
-export function FileExplorer({
-  files,
-  selectedFile,
-  loadingFile,
-  onOpenFile,
-}: FileExplorerProps) {
+export function FileExplorer({ files, selectedFile, loadingFile, onOpenFile }) {
   const [search, setSearch] = useState("");
-  const [langFilter, setLangFilter] = useState<string>("all");
+  const [langFilter, setLangFilter] = useState("all");
 
   const availableLanguages = useMemo(() => {
-    const counts = new Map<string, number>();
+    const counts = new Map();
     for (const file of files) {
       counts.set(file.language, (counts.get(file.language) || 0) + 1);
     }

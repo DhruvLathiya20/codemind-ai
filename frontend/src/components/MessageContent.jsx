@@ -1,11 +1,7 @@
 import ReactMarkdown from "react-markdown";
 import { CodeBlock } from "./CodeBlock";
 
-interface MessageContentProps {
-  content: string;
-}
-
-export function MessageContent({ content }: MessageContentProps) {
+export function MessageContent({ content }) {
   return (
     <div className="space-y-2.5 text-[13.5px] leading-6 text-[#e6edf3]">
       <ReactMarkdown

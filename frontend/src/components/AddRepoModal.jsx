@@ -1,21 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Github, Loader2, Sparkles, X } from "lucide-react";
 
-interface AddRepoModalProps {
-  open: boolean;
-  indexing: boolean;
-  onClose: () => void;
-  onSubmit: (url: string, overwrite: boolean) => Promise<void>;
-}
-
 const QUICK_EXAMPLES = [
   "https://github.com/octocat/Hello-World",
   "https://github.com/encode/httpx",
   "https://github.com/pallets/flask",
 ];
 
-export function normalizeGitHubUrl(raw: string): string {
-  const value = raw.trim();
+export function normalizeGitHubUrl(raw) {
+  const value = String(raw || "").trim();
   if (!value) return "";
 
   if (value.startsWith("https://")) return value;
@@ -32,11 +25,11 @@ export function normalizeGitHubUrl(raw: string): string {
   return value;
 }
 
-export function AddRepoModal({ open, indexing, onClose, onSubmit }: AddRepoModalProps) {
+export function AddRepoModal({ open, indexing, onClose, onSubmit }) {
   const [url, setUrl] = useState("");
   const [overwrite, setOverwrite] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [localError, setLocalError] = useState(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     if (open) {
@@ -47,7 +40,7 @@ export function AddRepoModal({ open, indexing, onClose, onSubmit }: AddRepoModal
 
   if (!open) return null;
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const normalized = normalizeGitHubUrl(url);
 

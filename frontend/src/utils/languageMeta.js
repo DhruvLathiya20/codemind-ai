@@ -1,4 +1,4 @@
-export const LANGUAGE_COLORS: Record<string, string> = {
+export const LANGUAGE_COLORS = {
   python: "#3572A5",
   javascript: "#f1e05a",
   typescript: "#3178c6",
@@ -16,11 +16,11 @@ export const LANGUAGE_COLORS: Record<string, string> = {
   markdown: "#38bdf8",
 };
 
-export function getLanguageColor(language: string): string {
-  return LANGUAGE_COLORS[language.toLowerCase()] || "#64748b";
+export function getLanguageColor(language) {
+  return LANGUAGE_COLORS[String(language || "").toLowerCase()] || "#64748b";
 }
 
-export function formatTimeAgo(isoDate?: string): string {
+export function formatTimeAgo(isoDate) {
   if (!isoDate) return "Recently";
   const diffMs = Date.now() - new Date(isoDate).getTime();
   const mins = Math.floor(diffMs / 60000);

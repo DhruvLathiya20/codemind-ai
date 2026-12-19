@@ -1,15 +1,10 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { fetchIndexingProgress } from "../api";
-import type { IndexingProgressState } from "../types";
 
-interface IndexingProgressProps {
-  repoUrl: string;
-}
-
-export function IndexingProgress({ repoUrl }: IndexingProgressProps) {
+export function IndexingProgress({ repoUrl }) {
   const [elapsed, setElapsed] = useState(0);
-  const [progress, setProgress] = useState<IndexingProgressState>({
+  const [progress, setProgress] = useState({
     active: true,
     repo_url: repoUrl,
     stage: "starting",

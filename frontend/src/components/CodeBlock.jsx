@@ -43,21 +43,13 @@ hljs.registerLanguage("md", markdown);
 hljs.registerLanguage("bash", bash);
 hljs.registerLanguage("sh", bash);
 
-interface CodeBlockProps {
-  code: string;
-  language?: string;
-  showLineNumbers?: boolean;
-  startLine?: number;
-  compact?: boolean;
-}
-
 export function CodeBlock({
   code,
   language,
   showLineNumbers = false,
   startLine = 1,
   compact = false,
-}: CodeBlockProps) {
+}) {
   const [copied, setCopied] = useState(false);
 
   const highlighted = useMemo(() => {

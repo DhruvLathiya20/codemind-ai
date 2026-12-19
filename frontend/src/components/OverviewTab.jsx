@@ -9,18 +9,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
-import type { RepoSummary } from "../types";
 import { formatTimeAgo, getLanguageColor } from "../utils/languageMeta";
 import { LanguageBar } from "./LanguageBar";
 
-interface OverviewTabProps {
-  repo: RepoSummary;
-  onReindex: () => void;
-  onDelete: () => void;
-  indexing: boolean;
-}
-
-export function OverviewTab({ repo, onReindex, onDelete, indexing }: OverviewTabProps) {
+export function OverviewTab({ repo, onReindex, onDelete, indexing }) {
   const [copiedUrl, setCopiedUrl] = useState(false);
   const langEntries = Object.entries(repo.languages).sort((a, b) => b[1] - a[1]);
   const totalFiles = langEntries.reduce((sum, [, count]) => sum + count, 0) || 1;
@@ -41,7 +33,7 @@ export function OverviewTab({ repo, onReindex, onDelete, indexing }: OverviewTab
   return (
     <div className="flex-1 overflow-y-auto pr-1 animate-fade-in-up">
       <div className="mx-auto max-w-4xl space-y-4 py-1">
-        {/* Refined Bento Stats Grid */}
+        {/* Bento Stats Grid */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {statCards.map((card) => {
             const Icon = card.icon;

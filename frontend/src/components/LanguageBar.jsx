@@ -1,11 +1,6 @@
 import { getLanguageColor } from "../utils/languageMeta";
 
-interface LanguageBarProps {
-  languages: Record<string, number>;
-  showLegend?: boolean;
-}
-
-export function LanguageBar({ languages, showLegend = true }: LanguageBarProps) {
+export function LanguageBar({ languages, showLegend = true }) {
   const entries = Object.entries(languages).sort((a, b) => b[1] - a[1]);
   const total = entries.reduce((sum, [, count]) => sum + count, 0);
 

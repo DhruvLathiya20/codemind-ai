@@ -1,0 +1,9 @@
+# CodeMind AI Python dependencies
+# Added step-by-step in each phase.
+
+# Phase 2 & 3: Gemini LLM via LangChain + .env loader
+langchain-google-genai
+python-dotenv
+
+# Phase 6: Code-aware chunking
+langchain-text-splitters
